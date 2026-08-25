@@ -83,6 +83,17 @@ export class CodeBlockHighlighter extends LifeCycleWatcher {
     super.mounted();
 
     CodeBlockHighlighter._refCount++;
+  }
+
+  /**
+   * Kick off (or reuse) the shared highlighter. Called lazily from the first
+   * code block that actually mounts, so editors without code blocks never
+   * download the highlighter engine, themes, or grammars.
+   */
+  ensureHighlighter(): void {
+    if (this.highlighter$.value) {
+      return;
+    }
 
     CodeBlockHighlighter._getOrCreateHighlighter()
       .then(this._loadTheme)

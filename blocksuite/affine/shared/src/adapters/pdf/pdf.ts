@@ -20,7 +20,7 @@ import {
   type ToSliceSnapshotPayload,
   type Transformer,
 } from '@blocksuite/store';
-import pdfMake from 'pdfmake/build/pdfmake';
+import type pdfMakeType from 'pdfmake/build/pdfmake';
 import type {
   Content,
   ContentText,
@@ -50,20 +50,32 @@ import {
   textContentToString,
 } from './utils.js';
 
-pdfMake.fonts = {
-  Inter: {
-    normal: 'https://cdn.affine.pro/fonts/Inter-Regular.woff',
-    bold: 'https://cdn.affine.pro/fonts/Inter-SemiBold.woff',
-    italics: 'https://cdn.affine.pro/fonts/Inter-Italic.woff',
-    bolditalics: 'https://cdn.affine.pro/fonts/Inter-SemiBoldItalic.woff',
-  },
-  SarasaGothicCL: {
-    normal: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
-    bold: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
-    italics: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
-    bolditalics: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
-  },
-};
+// pdfmake is a heavy library only needed when a PDF export is invoked, so
+// it is imported lazily instead of riding on the boot-critical path.
+type PdfMake = typeof pdfMakeType;
+let pdfMakePromise: Promise<PdfMake> | null = null;
+
+function loadPdfMake() {
+  pdfMakePromise ??= import('pdfmake/build/pdfmake').then(mod => {
+    const pdfMake = mod.default;
+    pdfMake.fonts = {
+      Inter: {
+        normal: 'https://cdn.affine.pro/fonts/Inter-Regular.woff',
+        bold: 'https://cdn.affine.pro/fonts/Inter-SemiBold.woff',
+        italics: 'https://cdn.affine.pro/fonts/Inter-Italic.woff',
+        bolditalics: 'https://cdn.affine.pro/fonts/Inter-SemiBoldItalic.woff',
+      },
+      SarasaGothicCL: {
+        normal: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
+        bold: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
+        italics: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
+        bolditalics: 'https://cdn.affine.pro/fonts/SarasaGothicCL-Regular.ttf',
+      },
+    };
+    return pdfMake;
+  });
+  return pdfMakePromise;
+}
 
 export type PdfAdapterFile = {
   blob: Blob;
@@ -991,6 +1003,7 @@ export class PdfAdapter extends BaseAdapter<PdfAdapterFile> {
   private async _createPdfBlob(
     docDefinition: TDocumentDefinitions
   ): Promise<Blob> {
+    const pdfMake = await loadPdfMake();
     return new Promise((resolve, reject) => {
       try {
         const pdfDocGenerator = pdfMake.createPdf(docDefinition);

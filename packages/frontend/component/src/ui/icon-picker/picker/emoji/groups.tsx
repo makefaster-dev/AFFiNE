@@ -22,24 +22,29 @@ import {
 } from '../../../masonry';
 import * as pickerStyles from '../picker.css';
 import { GROUP_ICON_MAP, type GroupName, GROUPS } from './constants';
-import rawData from './data/en.json';
 import { EmojiButton } from './emoji-button';
 import * as styles from './emoji-picker.css';
 import type { CompactEmoji, EmojiGroup } from './type';
 
-const emojiGroupList = rawData as EmojiGroup[];
+// The emoji catalog is a large JSON payload. Load it on demand when the
+// picker first renders so it stays off the boot-critical bundle.
+let emojiGroupList: EmojiGroup[] = [];
+let emojiGroupMap = new Map<string, Map<string, CompactEmoji>>();
+let emojiDataPromise: Promise<EmojiGroup[]> | null = null;
 
-const initEmojiGroupMap = () => {
-  const emojiGroupMap = new Map<string, Map<string, CompactEmoji>>();
-  emojiGroupList.forEach(group => {
-    emojiGroupMap.set(
-      group.name,
-      new Map(group.emojis.map(emoji => [emoji.label, emoji]))
+const loadEmojiData = () => {
+  emojiDataPromise ??= import('./data/en.json').then(mod => {
+    emojiGroupList = mod.default as EmojiGroup[];
+    emojiGroupMap = new Map(
+      emojiGroupList.map(group => [
+        group.name,
+        new Map(group.emojis.map(emoji => [emoji.label, emoji])),
+      ])
     );
+    return emojiGroupList;
   });
-  return emojiGroupMap;
+  return emojiDataPromise;
 };
-const emojiGroupMap = initEmojiGroupMap();
 
 const EmojiGroupContext = createContext<{
   onSelect: (emoji: string) => void;
@@ -113,27 +118,37 @@ export const EmojiGroups = memo(function EmojiGroups({
   const loading = !keyword && !groups.length;
 
   useEffect(() => {
-    if (!keyword) {
-      setGroups(emojiGroupList);
-      return;
-    }
+    let cancelled = false;
+    loadEmojiData()
+      .then(list => {
+        if (cancelled) return;
+        if (!keyword) {
+          setGroups(list);
+          return;
+        }
 
-    startTransition(() => {
-      setGroups(
-        emojiGroupList
-          .map(group => ({
-            ...group,
-            emojis: group.emojis.filter(
-              emoji =>
-                emoji.label.toLowerCase().includes(keyword.toLowerCase()) ||
-                emoji.tags?.some(tag =>
-                  tag.toLowerCase().includes(keyword.toLowerCase())
-                )
-            ),
-          }))
-          .filter(group => group.emojis.length > 0)
-      );
-    });
+        startTransition(() => {
+          if (cancelled) return;
+          setGroups(
+            list
+              .map(group => ({
+                ...group,
+                emojis: group.emojis.filter(
+                  emoji =>
+                    emoji.label.toLowerCase().includes(keyword.toLowerCase()) ||
+                    emoji.tags?.some(tag =>
+                      tag.toLowerCase().includes(keyword.toLowerCase())
+                    )
+                ),
+              }))
+              .filter(group => group.emojis.length > 0)
+          );
+        });
+      })
+      .catch(console.error);
+    return () => {
+      cancelled = true;
+    };
   }, [keyword]);
 
   const items = useMemo(() => {

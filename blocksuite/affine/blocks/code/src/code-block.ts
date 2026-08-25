@@ -181,6 +181,10 @@ export class CodeBlockComponent extends CaptionedBlockComponent<CodeBlockModel> 
   override connectedCallback() {
     super.connectedCallback();
 
+    // Load the shared highlighter on demand: only pages that actually render
+    // a code block pay for the highlighter engine, themes, and grammars.
+    this.highlighter.ensureHighlighter();
+
     // Reactively sync the global line-number preference from EditorSettingProvider
     // into the stable _showLineNumbersGlobal$ signal. Using effect() keeps the
     // signal reference constant (no identity change) while still tracking updates.

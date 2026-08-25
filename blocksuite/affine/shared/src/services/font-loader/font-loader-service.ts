@@ -4,6 +4,7 @@ import { IS_FIREFOX } from '@blocksuite/global/env';
 import { LifeCycleWatcher } from '@blocksuite/std';
 import type { ExtensionType } from '@blocksuite/store';
 
+import { DocModeProvider } from '../doc-mode-service.js';
 import type { FontConfig } from './config.js';
 
 const initFontFace = IS_FIREFOX
@@ -174,6 +175,15 @@ export class FontLoaderService extends LifeCycleWatcher {
     const deferredFonts = config.filter(
       font => !eagerFontKeySet.has(this._fontKey(font))
     );
+
+    // Canvas text fonts only paint on edgeless surfaces. When the editor
+    // mounts in page mode, defer even the "critical" canvas fonts to idle
+    // time (queued first) instead of competing with boot-critical bytes.
+    const editorMode = this.std.getOptional(DocModeProvider)?.getEditorMode?.();
+    if (editorMode === 'page') {
+      this._scheduleDeferredLoad([...eagerFonts, ...deferredFonts]);
+      return;
+    }
 
     this.load(eagerFonts);
     this._scheduleDeferredLoad(deferredFonts);
