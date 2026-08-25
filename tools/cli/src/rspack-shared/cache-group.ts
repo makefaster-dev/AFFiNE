@@ -39,6 +39,8 @@ export const productionCacheGroups = {
     },
     priority: Number.MAX_SAFE_INTEGER,
     chunks: 'async' as const,
+    // keep tiny packages from becoming standalone request-sized chunks
+    minSize: 30 * 1024,
   },
   blocksuite: {
     name: `npm-blocksuite`,
