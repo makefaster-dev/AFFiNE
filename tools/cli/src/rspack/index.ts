@@ -18,6 +18,7 @@ import {
   type CreateHTMLPluginConfig,
   createHTMLPlugins,
 } from '../rspack-shared/html-plugin.js';
+import { PrecompressPlugin } from '../rspack-shared/precompress-plugin.js';
 
 const require = createRequire(import.meta.url);
 
@@ -331,6 +332,7 @@ export function createHTMLTargetConfig(
           ],
         }),
       createSentryPlugin(),
+      !buildConfig.debug && !buildConfig.isElectron && new PrecompressPlugin(),
       // sourcemap url like # sourceMappingURL=76-6370cd185962bc89.js.map wont load in electron
       // this is because the default file:// protocol will be ignored by Chromium
       // so we need to replace the sourceMappingURL to assets:// protocol
